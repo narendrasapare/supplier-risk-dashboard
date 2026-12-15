@@ -1,0 +1,32 @@
+{
+  "sequential_seconds": 0.05249259999982314,
+  "parallel_seconds": 0.03696789999958128,
+  "parallel": [
+    [
+      "[SQL] SUP-001: 3/8 deliveries late; 8/1100 units defective.",
+      0.001
+    ],
+    [
+      "[FAISS/BM25] SUP-001-C1 AX-17 Inspection OPEN. Batch of seals cracked during unloading. | SUP-001-C4 Warehouse signed the packing record for shipment 8.",
+      0.009
+    ],
+    [
+      "[Graph] SHARED. Primary uses Works-0; backup Birch uses Works-0.",
+      0.033
+    ]
+  ],
+  "graph_offline": [
+    [
+      "[SQL] SUP-001: 3/8 deliveries late; 8/1100 units defective.",
+      0.001
+    ],
+    [
+      "[FAISS/BM25] SUP-001-C1 AX-17 Inspection OPEN. Batch of seals cracked during unloading. | SUP-001-C4 Warehouse signed the packing record for shipment 8.",
+      0.005
+    ],
+    [
+      "[graph] unavailable (ServiceUnavailable)",
+      4.909
+    ]
+  ]
+}

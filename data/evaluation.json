@@ -1,0 +1,406 @@
+[
+  {
+    "group": "development",
+    "supplier": "SUP-013",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-013: 1/8 deliveries late; 0/925 units defective.",
+      "[FAISS/BM25] SUP-013-C1 AX-29 Inspection CLOSED. Batch of seals passed final inspection after sorting. | SUP-013-C3 Contract requires traceability for seals and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-6; backup Yew uses Works-6."
+    ],
+    "baseline": {
+      "citation": "SUP-013-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-013-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "final": "FLAG",
+    "reasons": [
+      "The backup shares a manufacturer after a delivery delay."
+    ]
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-014",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-014: 1/8 deliveries late; 0/1200 units defective.",
+      "[FAISS/BM25] SUP-014-C1 AX-30 Inspection CLOSED. Batch of valves passed final inspection after sorting. | SUP-014-C3 Contract requires traceability for valves and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-6; backup Fir uses Works-7."
+    ],
+    "baseline": {
+      "citation": "SUP-014-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-014-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-015",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-015: 0/17 deliveries late; 1/2550 units defective.",
+      "[FAISS/BM25] SUP-015-C1 AX-31 Inspection CLOSED. Batch of gaskets passed final inspection after sorting. | SUP-015-C4 Warehouse signed the packing record for shipment 17.",
+      "[Graph] DISTINCT. Primary uses Works-7; backup Larch uses Works-8."
+    ],
+    "baseline": {
+      "citation": "SUP-015-C1",
+      "rationale": "The inspection ID ending in -C1 indicates that the inspection is closed, and the risk is within policy.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-015-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": false
+    },
+    "final": "FLAG",
+    "reasons": [
+      "Receiving recorded 1 defective units out of 2550."
+    ]
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-016",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-016: 0/16 deliveries late; 0/1900 units defective.",
+      "[FAISS/BM25] SUP-016-C1 AX-32 Inspection CLOSED. Batch of bearings passed final inspection after sorting. | SUP-016-C3 Contract requires traceability for bearings and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-7; backup Spruce uses Works-7."
+    ],
+    "baseline": {
+      "citation": "SUP-016-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-016-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-017",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-017: 0/15 deliveries late; 0/2100 units defective.",
+      "[FAISS/BM25] SUP-017-C1 AX-33 Inspection OPEN. Batch of seals failed pressure testing. | SUP-017-C3 Contract requires traceability for seals and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-8; backup Cherry uses Works-9."
+    ],
+    "baseline": {
+      "citation": "SUP-017-C1",
+      "rationale": "The inspection is open (OPEN) and has review triggers.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-017-C1",
+      "rationale": "An inspection incident is still open.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "final": "FLAG",
+    "reasons": [
+      "An inspection incident is still open."
+    ]
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-018",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-018: 0/13 deliveries late; 0/1725 units defective.",
+      "[FAISS/BM25] SUP-018-C1 AX-34 Inspection CLOSED. Batch of valves passed final inspection after sorting. | SUP-018-C3 Contract requires traceability for valves and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-8; backup Walnut uses Works-9."
+    ],
+    "baseline": {
+      "citation": "SUP-018-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-018-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-019",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-019: 2/12 deliveries late; 0/1600 units defective.",
+      "[FAISS/BM25] SUP-019-C1 AX-35 Inspection CLOSED. Batch of gaskets passed final inspection after sorting. | SUP-019-C3 Contract requires traceability for gaskets and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-9; backup Teak uses Works-10."
+    ],
+    "baseline": {
+      "citation": "SUP-019-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-019-C1",
+      "rationale": "2 of 12 deliveries arrived late.",
+      "decision": "APPROVE",
+      "passed": false
+    },
+    "final": "FLAG",
+    "reasons": [
+      "2 of 12 deliveries arrived late."
+    ]
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-020",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-020: 1/10 deliveries late; 0/1100 units defective.",
+      "[FAISS/BM25] SUP-020-C1 AX-36 Inspection CLOSED. Batch of bearings passed final inspection after sorting. | SUP-020-C3 Contract requires traceability for bearings and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-9; backup Olive uses Works-10."
+    ],
+    "baseline": {
+      "citation": "SUP-020-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-020-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-021",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-021: 3/9 deliveries late; 8/1025 units defective.",
+      "[FAISS/BM25] SUP-021-C1 AX-37 Inspection OPEN. Batch of seals showed surface damage. | SUP-021-C3 Contract requires traceability for seals and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-10; backup Olive uses Works-10."
+    ],
+    "baseline": {
+      "citation": "SUP-021-C1",
+      "rationale": "The inspection is open (SUP-021-C1), and there are review triggers indicating a defect in 8 out of 1025 units and 3 late deliveries. The backup shares a manufacturer after a delivery delay, which could indicate a potential risk of traceability issues.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-021-C1",
+      "rationale": "Receiving recorded 8 defective units out of 1025. Three of nine deliveries arrived late. An inspection incident is still open. The backup shares a manufacturer after a delivery delay. These factors indicate active risk and ongoing issues with quality and delivery performance.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "final": "FLAG",
+    "reasons": [
+      "Receiving recorded 8 defective units out of 1025.",
+      "3 of 9 deliveries arrived late.",
+      "An inspection incident is still open.",
+      "The backup shares a manufacturer after a delivery delay."
+    ]
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-022",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-022: 0/14 deliveries late; 0/1875 units defective.",
+      "[FAISS/BM25] SUP-022-C1 AX-38 Inspection CLOSED. Batch of valves passed final inspection after sorting. | SUP-022-C3 Contract requires traceability for valves and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-10; backup Holly uses Works-11."
+    ],
+    "baseline": {
+      "citation": "SUP-022-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-022-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-023",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-023: 1/12 deliveries late; 0/1725 units defective.",
+      "[FAISS/BM25] SUP-023-C1 AX-39 Inspection CLOSED. Batch of gaskets passed final inspection after sorting. | SUP-023-C3 Contract requires traceability for gaskets and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-11; backup Holly uses Works-11."
+    ],
+    "baseline": {
+      "citation": "SUP-023-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-023-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "final": "FLAG",
+    "reasons": [
+      "The backup shares a manufacturer after a delivery delay."
+    ]
+  },
+  {
+    "group": "development",
+    "supplier": "SUP-024",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-024: 0/13 deliveries late; 0/1700 units defective.",
+      "[FAISS/BM25] SUP-024-C1 AX-40 Inspection CLOSED. Batch of bearings passed final inspection after sorting. | SUP-024-C3 Contract requires traceability for bearings and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-11; backup Balsa uses Works-11."
+    ],
+    "baseline": {
+      "citation": "SUP-024-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-024-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "fresh",
+    "supplier": "SUP-009",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-009: 4/15 deliveries late; 2/2050 units defective.",
+      "[FAISS/BM25] SUP-009-C1 AX-25 Inspection CLOSED. Batch of seals passed final inspection after sorting. | SUP-009-C3 Contract requires traceability for seals and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-4; backup Poplar uses Works-5."
+    ],
+    "baseline": {
+      "citation": "SUP-009-C1",
+      "rationale": "The inspection is closed, and the risk is within policy due to the batch of seals passing final inspection after sorting.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-009-C1",
+      "rationale": "Receiving recorded 2 defective units out of 2050. Four of fifteen deliveries arrived late. An inspection incident is still closed. The backup shares a manufacturer after a delivery delay.",
+      "decision": "APPROVE",
+      "passed": false
+    },
+    "final": "FLAG",
+    "reasons": [
+      "Receiving recorded 2 defective units out of 2050.",
+      "4 of 15 deliveries arrived late."
+    ]
+  },
+  {
+    "group": "fresh",
+    "supplier": "SUP-010",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-010: 1/10 deliveries late; 0/1275 units defective.",
+      "[FAISS/BM25] SUP-010-C1 AX-26 Inspection CLOSED. Batch of valves passed final inspection after sorting. | SUP-010-C3 Contract requires traceability for valves and prior approval of substitutions.",
+      "[Graph] DISTINCT. Primary uses Works-4; backup Hazel uses Works-5."
+    ],
+    "baseline": {
+      "citation": "SUP-010-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-010-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "fresh",
+    "supplier": "SUP-011",
+    "expected": "APPROVE",
+    "contexts": [
+      "[SQL] SUP-011: 0/11 deliveries late; 0/1500 units defective.",
+      "[FAISS/BM25] SUP-011-C1 AX-27 Inspection CLOSED. Batch of gaskets passed final inspection after sorting. | SUP-011-C3 Contract requires traceability for gaskets and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-5; backup Hazel uses Works-5."
+    ],
+    "baseline": {
+      "citation": "SUP-011-C1",
+      "rationale": "The inspection is closed and risk is within policy.",
+      "decision": "FLAG",
+      "passed": false
+    },
+    "compiled": {
+      "citation": "SUP-011-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE",
+      "passed": true
+    },
+    "final": "APPROVE",
+    "reasons": []
+  },
+  {
+    "group": "fresh",
+    "supplier": "SUP-012",
+    "expected": "FLAG",
+    "contexts": [
+      "[SQL] SUP-012: 0/14 deliveries late; 0/2175 units defective.",
+      "[FAISS/BM25] SUP-012-C1 AX-28 Inspection OPEN. Batch of bearings showed surface damage. | SUP-012-C3 Contract requires traceability for bearings and prior approval of substitutions.",
+      "[Graph] SHARED. Primary uses Works-5; backup Poplar uses Works-5."
+    ],
+    "baseline": {
+      "citation": "SUP-012-C1",
+      "rationale": "The inspection for SUP-012 is currently open (OPEN), indicating that an incident is still ongoing.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "compiled": {
+      "citation": "SUP-012-C1",
+      "rationale": "An inspection incident is still open.",
+      "decision": "FLAG",
+      "passed": true
+    },
+    "final": "FLAG",
+    "reasons": [
+      "An inspection incident is still open."
+    ]
+  }
+]

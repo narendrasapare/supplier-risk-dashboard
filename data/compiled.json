@@ -1,0 +1,63 @@
+{
+  "traces": [],
+  "train": [],
+  "demos": [
+    {
+      "augmented": true,
+      "evidence": "[SQL] SUP-001: 3/8 deliveries late; 8/1100 units defective.\n[FAISS/BM25] SUP-001-C1 AX-17 Inspection OPEN. Batch of seals cracked during unloading. | SUP-001-C3 Contract requires traceability for seals and prior approval of substitutions.\n[Graph] SHARED. Primary uses Works-0; backup Birch uses Works-0.\nReview triggers: ACTIVE: Receiving recorded 8 defective units out of 1100. 3 of 8 deliveries arrived late. An inspection incident is still open. The backup shares a manufacturer after a delivery delay.",
+      "citation": "SUP-001-C1",
+      "rationale": "Receiving recorded 8 defective units out of 1100. Three of eight deliveries arrived late. An inspection incident is still open. The backup shares a manufacturer after a delivery delay. These factors indicate active risk and ongoing issues with quality and delivery performance.",
+      "decision": "FLAG"
+    },
+    {
+      "augmented": true,
+      "evidence": "[SQL] SUP-002: 0/16 deliveries late; 0/2175 units defective.\n[FAISS/BM25] SUP-002-C1 AX-18 Inspection CLOSED. Batch of valves passed final inspection after sorting. | SUP-002-C3 Contract requires traceability for valves and prior approval of substitutions.\n[Graph] DISTINCT. Primary uses Works-0; backup Elm uses Works-1.\nReview triggers: CLEAR: No active review triggers.",
+      "citation": "SUP-002-C1",
+      "rationale": "Inspection closed and no active review triggers. No defective units or late deliveries reported.",
+      "decision": "APPROVE"
+    },
+    {
+      "augmented": true,
+      "evidence": "[SQL] SUP-003: 1/12 deliveries late; 0/1375 units defective.\n[FAISS/BM25] SUP-003-C1 AX-19 Inspection CLOSED. Batch of gaskets passed final inspection after sorting. | SUP-003-C3 Contract requires traceability for gaskets and prior approval of substitutions.\n[Graph] SHARED. Primary uses Works-1; backup Elm uses Works-1.\nReview triggers: ACTIVE: The backup shares a manufacturer after a delivery delay.",
+      "citation": "SUP-003-C1",
+      "rationale": "The backup shares a manufacturer after a delivery delay.",
+      "decision": "FLAG"
+    },
+    {
+      "augmented": true,
+      "evidence": "[SQL] SUP-006: 1/15 deliveries late; 0/1850 units defective.\n[FAISS/BM25] SUP-006-C1 AX-22 Inspection CLOSED. Batch of valves passed final inspection after sorting. | SUP-006-C3 Contract requires traceability for valves and prior approval of substitutions.\n[Graph] DISTINCT. Primary uses Works-2; backup Pine uses Works-3.\nReview triggers: CLEAR: No active review triggers.",
+      "citation": "SUP-006-C1",
+      "rationale": "No active review triggers listed.",
+      "decision": "APPROVE"
+    }
+  ],
+  "signature": {
+    "instructions": "Review supplier evidence. If any review triggers are listed, decide FLAG.\nIf triggers are empty, decide APPROVE. Cite only the inspection ID ending in -C1.\nExplain the actual risk or clearance in plain language using the supplied facts.",
+    "fields": [
+      {
+        "prefix": "Evidence:",
+        "description": "${evidence}"
+      },
+      {
+        "prefix": "Citation:",
+        "description": "Copy the exact inspection ID ending in -C1"
+      },
+      {
+        "prefix": "Rationale:",
+        "description": "Summarize the review triggers. When clear, say the inspection is closed and risk is within policy."
+      },
+      {
+        "prefix": "Decision:",
+        "description": "FLAG for any active trigger, APPROVE when clear"
+      }
+    ]
+  },
+  "lm": null,
+  "metadata": {
+    "dependency_versions": {
+      "python": "3.13",
+      "dspy": "3.5.0",
+      "cloudpickle": "3.1"
+    }
+  }
+}

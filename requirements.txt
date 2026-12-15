@@ -1,0 +1,9 @@
+dspy==3.5.0
+faiss-cpu==1.16.1
+litellm==1.113.4
+neo4j==6.4.1
+python-dotenv==1.2.4
+rank-bm25==0.2.2
+scikit-learn==1.10.0
+streamlit==1.68.0
+pandas==3.1.2

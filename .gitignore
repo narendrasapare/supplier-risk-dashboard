@@ -1,0 +1,8 @@
+.venv/
+.env
+__pycache__/
+*.sqlite3
+data/*.joblib
+data/*.db
+data/*.index
+data/docs.json

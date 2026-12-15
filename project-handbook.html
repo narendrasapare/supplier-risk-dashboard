@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+
+<html lang="en"><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Supplier Risk Dashboard · Project handbook</title>
+<style>*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f6f1;color:#21392f;font:17px/1.6 "Segoe UI",sans-serif}main{max-width:850px;margin:auto;padding:30px 22px 100px}h1,h2{font-family:Georgia,serif;line-height:1.15}h1{font-size:clamp(34px,6vw,54px)}h2{font-size:28px}article,nav{background:#fff;border:1px solid #d2d9cf;border-radius:14px;padding:clamp(16px,4vw,32px);margin:20px 0}a,summary{color:#165b49}summary{cursor:pointer;font-weight:650}pre{overflow:auto;background:#15362f;color:#f3f6ed;padding:16px;border-radius:8px}nav ol{columns:2;padding-left:24px}li{break-inside:avoid}details{border-top:1px solid #d2d9cf;padding-top:12px}select,button{font:inherit;padding:4px 8px}output{display:block;font-weight:650;margin:8px 0}code{font-size:.92em}@media(max-width:590px){nav ol{columns:1}}@media print{article{break-inside:avoid}nav{display:none}} aside,.flow{padding:16px;background:#e4eee7;border-radius:8px}h3{margin-bottom:.3em}textarea{display:block;width:100%;font:inherit}.correction{display:block;margin-top:18px}button{cursor:pointer}</style>
+<main><header><h1>Supplier Risk Dashboard</h1><section id="start"><h2>Before the code: a purchase that needs a decision</h2>
+<p>Imagine you buy parts for a factory. The factory needs another batch of seals from Cedar Components. Cedar is your <b>supplier</b>: the business you order from. Your job is to decide whether to release the order today or ask someone to review a concern. <b>Supplier risk</b> is the possibility that a problem with that supplier will affect your factory, such as a late batch holding up assembly.</p>
+<h3>Walk through the decision by hand</h3>
+<ol><li><b>Open the delivery register.</b> Of three Cedar shipments, one arrived two days late. You can count delays from receipts. Those receipts tell you little about whether the parts worked.</li>
+<li><b>Read the complaint log.</b> A worker wrote that seals from lot AX-17 cracked during unloading. A lot is a batch of parts. You now have a specific batch to investigate.</li>
+<li><b>Check the backup plan.</b> Birch can supply replacement seals, but Birch and Cedar both buy from Vale Seals. Switching to Birch may leave the factory exposed to the same source. The records do not establish who caused the damage.</li></ol>
+<p><b>What the buyer sees.</b> Select Cedar once. See delivery performance, the original complaint and the supplier connections together. An example recommendation is <b>FLAG</b>: review AX-17 and check the backup source before ordering. <b>APPROVE</b> means the available evidence supports proceeding. These are recommendations for a buyer reviewing fictional records.</p>
+<h3>Now give each part a technical name</h3>
+<ul><li><b>SQL</b> answers the register question by counting rows.</li><li><b>FAISS</b>, which you already know, finds complaints with similar meaning. <b>BM25</b> also searches for exact terms such as AX-17.</li><li><b>Neo4j</b> follows links between suppliers and manufacturers to check the backup plan.</li><li><b>Parallel retrieval</b> starts those three lookups together for Cedar. <b>DSPy</b> uses their results to produce one structured recommendation. Later you will teach and evaluate that last step with examples.</li></ul>
+</section><section><h2>Build and run the submission</h2><p>The first SQL lab uses the small delivery panel. The Phase 2 application uses a separate generated dataset of 24 suppliers. Follow the <a href="README.md">setup guide</a>, then trace one supplier through the four files below.</p><ol><li><a href="engines.py">Generate and retrieve evidence</a>. Read generate first. Predict Cedar's late count from the eight receipt rows, then compare it with sql("SUP-001"). Try the exact lot AX-17 in semantic search. Read the primary and backup maker names returned by graph.</li><li>In retrieve, find the three submissions to the thread pool. Predict what remains visible when Neo4j stops, then run the failure exercise in the setup guide.</li><li><a href="synthesis.py">Compile the verdict module</a>. Follow one training example through the judge. Inspect <a href="data/evaluation.json">baseline and compiled results</a> for sixteen suppliers excluded from training. Check whether the cited report supports the reason.</li><li><a href="app.py">Open the Streamlit implementation</a>. Trace the supplier selector through retrieval, three evidence panels and the verdict.</li></ol></section></header><nav aria-label="Lessons"><b>Learning map</b><ol id="map"></ol></nav><aside><b>Study mode</b> <button id="read">Read &amp; revise</button> <button id="recall">Practice recall</button><p>Read one idea at a time. Picture the buyer’s screen, predict a result, then compare it with the worked example. In practice mode, explain your answer before opening the check. Record one correction and try again.</p></aside>
+<article id="identity"><h2>1. Give the supplier an identity</h2><p>The buyer selects Cedar once. Before collecting evidence from several places, we need a reliable way to identify Cedar in every record.</p><section><h3>What is a database table?</h3><p>A database stores information you can look up again. A table organizes related facts into rows and columns. One row describes one thing or event. Each column names a fact recorded about it. A schema defines that structure before data is entered.</p><p>Imagine two delivery receipts from the same shop. In a deliveries table they occupy two rows. The shop name repeats because each row describes a delivery. In a suppliers table that shop needs just one row.</p></section><p><b>Goal &amp; mental rehearsal.</b> A complaint arrives after Cedar changes its registered name. How would you attach it to the original supplier?</p><h3>Learn</h3><p>A schema describes what one record represents and which fields it contains. One supplier can make many deliveries. Give the supplier one permanent ID and give each delivery its own ID.</p><pre>suppliers:   SUP-001  Cedar Components
+deliveries:  D-001    SUP-001
+             D-002    SUP-001</pre><p><b>Build.</b> Make supplier_id the primary key in suppliers. In deliveries it is a foreign key, a reference back to the supplier. Use the same supplier ID on complaint metadata and on the graph node.</p><h3>Visual dry run</h3><p class="flow">SUP-001 → D-001, D-002, D-003</p><h3>Decide</h3><p>Use the supplier ID wherever a record refers to Cedar. If the name were the key, a rename could split its delivery history.</p><h3>Notes to take</h3><p>A primary key identifies one row. A foreign key connects that row to another table.</p><h3>Assess</h3><details open=""><summary>Cedar changes its name. Which records need editing?</summary><p>Update its name in the supplier record. The linked deliveries still point to SUP-001.</p></details><label class="correction">My correction or recall note <textarea data-note="identity" rows="2"></textarea></label></article>
+<article id="sql"><h2>2. Calculate delivery performance in SQL</h2><p>We can identify Cedar. Now the buyer needs a defensible answer to the first question: how often do its deliveries arrive late?</p><section><h3>What are SQL and SQLite?</h3><p>SQL is a language for giving a database instructions. SQLite is the software that carries out those instructions and can keep the tables in a file. Creating the table defines its columns. Inserting a row adds an observation. Querying reads observations back.</p><p>Read the small example below from top to bottom. TEXT means a text value. The column list after SELECT says what to return. WHERE says which rows qualify.</p><pre>CREATE TABLE receipts (delivery_id TEXT, supplier TEXT);
+INSERT INTO receipts VALUES ('D-001', 'Cedar');
+INSERT INTO receipts VALUES ('D-004', 'Birch');
+SELECT delivery_id FROM receipts WHERE supplier = 'Cedar';</pre><p>Result: D-001. Two deliveries exist. Only the Cedar row passes the filter. Next, add dates to answer a delivery-performance question.</p></section><p><b>Goal &amp; mental rehearsal.</b> You have three Cedar receipts. Before calculating a percentage, decide which receipts count as late.</p><h3>Learn</h3><p>One delivery row records a promise and an arrival. With dates stored as YYYY-MM-DD, an arrival after the promise counts as late. An arrival on the promised date counts as on time.</p><pre>CREATE TABLE deliveries (
+  delivery_id TEXT PRIMARY KEY NOT NULL,
+  supplier_id TEXT NOT NULL REFERENCES suppliers(supplier_id),
+  promised_date TEXT NOT NULL,
+  received_date TEXT NOT NULL
+);</pre><p>This minimal teaching table assumes the suppliers table exists. The project version also records received and defective units. Try this read-only query on the project database:</p><pre>SELECT COUNT(*) AS received,
+       COUNT(CASE WHEN received_date &gt; promised_date
+                  THEN 1 END) AS late
+FROM deliveries
+WHERE supplier_id = 'SUP-001';</pre><p>COUNT(*) counts Cedar’s rows. CASE returns 1 for a late arrival and NULL otherwise. COUNT skips NULL. For Cedar, that gives 1 late out of 3 received.</p><label>Try changing delivery D-002, promised December 3:
+<select id="arrival"><option value="0">Arrives December 3</option><option value="1">Arrives December 4</option></select></label><output aria-live="polite" id="rate">1 of 3 late · 33.3%</output><p>This experiment uses sample values in the page. The live dashboard reads its values from SQLite.</p><h3>Visual dry run</h3><p class="flow">D-001: early → 0 days late | D-002: on time → 0 | D-003: late → 2</p><h3>Code lab · trace the real panel</h3><p>Open the project directory. Run this Python in a notebook cell there. Read-only mode protects the sample records while you experiment. The question mark binds the chosen supplier ID.</p><pre>from contextlib import closing
+import sqlite3
+
+# Run from the Supplier Risk Dashboard project directory.
+with closing(sqlite3.connect("file:suppliers.sqlite3?mode=ro", uri=True)) as db:
+    rows = db.execute("""SELECT supplier_id, delivery_id, promised_date, received_date,
+       MAX(0, CAST(julianday(received_date) - julianday(promised_date)
+                   AS INTEGER)) AS days_late
+FROM deliveries
+WHERE supplier_id = ?
+ORDER BY delivery_id""", ("SUP-001",)).fetchall()
+
+for row in rows:
+    print(*row, sep=" | ")</pre><h4>Output checked against the project database</h4><pre>SUP-001 | D-001 | 2026-12-01 | 2026-11-30 | 0
+SUP-001 | D-002 | 2026-12-03 | 2026-12-03 | 0
+SUP-001 | D-003 | 2026-12-05 | 2026-12-07 | 2</pre><p>Change SUP-001 to SUP-002 and predict the output first. Birch has one received delivery, three days late. In <a href="dashboard.py">dashboard.py</a>, find <code>delivery_panel</code>. SQLite computes each delay and Python counts the positive delays for the panel.</p><h3>Decide</h3><p>Count D-003 once. Two is its delay in days. Counting that delay as two shipments would double the late rate.</p><h3>Notes to take</h3><p>Define the unit first. One row is one received shipment. Count late rows and divide by received rows for that supplier.</p><h3>Assess</h3><details open=""><summary>What should the panel show for zero deliveries?</summary><p>Show a count of zero and an unavailable rate. A rate of 0% would imply observed deliveries.</p></details><label class="correction">My correction or recall note <textarea data-note="sql" rows="2"></textarea></label></article>
+<article id="seed"><h2>3. Generate repeatable practice data</h2><p>The delivery panel works for two suppliers. To exercise all three evidence sources, we need a larger set of related fictional records.</p><section><h3>What is synthetic data?</h3><p>Synthetic data consists of records we invent to exercise a system. A data generator is a program that creates those records. Reproducible means the same inputs and settings produce the same dataset.</p><p>Include a delivery exactly on its promised date. You know in advance that the correct late count for this one receipt is zero, so it can catch a calculation error.</p></section><p><b>Goal &amp; mental rehearsal.</b> You rerun an experiment and get a different verdict. How can you check whether the input records changed?</p><h3>Learn</h3><p>A manifest is the master list of fictional entities. A generator turns that list into SQL rows, complaint passages and graph relationships. Repeatability lets you distinguish a retrieval change from a data change.</p><pre>import random
+rng = random.Random(42)
+units_received = rng.randint(80, 120)</pre><p><b>Build.</b> Create about 20–30 suppliers with stable IDs. Include early and late deliveries, specific lot codes and shared manufacturers. Run the generator twice on fresh stores and compare counts and IDs. Reserve some suppliers for final evaluation.</p><h3>Visual dry run</h3><p class="flow">Supplier manifest → rows, passages and graph edges</p><h3>Decide</h3><p>Use deterministic IDs and fixed generator inputs. A seed controls random draws, but a changed manifest or generation order can still change the output.</p><h3>Notes to take</h3><p>Record the seed, manifest and data-generation version.</p><h3>Assess</h3><details open=""><summary>Why generate all three stores from one manifest?</summary><p>A complaint for SUP-001 must describe the same supplier as the SQL records and graph node for SUP-001.</p></details><label class="correction">My correction or recall note <textarea data-note="seed" rows="2"></textarea></label><details><summary>Read the submission implementation in engines.py</summary><pre>def generate():
+    DATA.mkdir(exist_ok=True)
+    docs, edges, receipts = [], [], []
+    for i, sid in enumerate(IDS):
+        late, defects, incident, shared = PROFILES[i]
+        rng = random.Random(431 + i)
+        count = 8 if i in (0, 12, 13) else rng.randint(9, 17)
+        delayed = rng.sample(range(count), late)
+        bad_batch = rng.randrange(count)
+        for j in range(count):
+            due = date(2026, 12, 5) - timedelta(days=7*(count-j-1))
+            delay = rng.randint(1, 5) if j in delayed else 0
+            units = rng.choice([75, 100, 150, 200])
+            receipts.append((sid, j+1, delay, units, defects if j == bad_batch else 0, due.isoformat()))
+        lot = f"AX-{17+i}"
+        part = ["seals", "valves", "gaskets", "bearings"][i%4]
+        status = "OPEN" if incident else "CLOSED"
+        detail = (["cracked during unloading", "failed pressure testing", "showed surface damage"][i%3]
+                  if incident else "passed final inspection after sorting")
+        notes = [f"{lot} Inspection {status}. Batch of {part} {detail}.",
+                 f"Freight desk documented {late} late loads. Carrier file {sid}.",
+                 f"Contract requires traceability for {part} and prior approval of substitutions.",
+                 f"Warehouse signed the packing record for shipment {count}."]
+        for j, note in enumerate(notes):
+            docs.append(dict(id=f"{sid}-C{j+1}", supplier=sid, text=note))
+        maker = i//2
+        backup = (i ^ 1) if shared else (i+2)%24
+        edges.append(dict(s=sid, backup=IDS[backup], maker=f"Works-{maker}", name=NAMES[i]))
+    with sqlite3.connect(DATA / "risk.db") as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DROP TABLE IF EXISTS receipts")
+        db.execute("""CREATE TABLE receipts (supplier TEXT, receipt INTEGER, days_late INTEGER,
+                   units INTEGER, defects INTEGER, due TEXT, PRIMARY KEY(supplier,receipt))""")
+        db.executemany("INSERT INTO receipts VALUES (?,?,?,?,?,?)", receipts)
+    model = make_pipeline(TfidfVectorizer(), TruncatedSVD(n_components=10, random_state=42), Normalizer())
+    vectors = np.ascontiguousarray(model.fit_transform([d["text"] for d in docs]), dtype="float32")
+    index = faiss.IndexFlatIP(vectors.shape[1])
+    index.add(vectors)
+    faiss.write_index(index, str(DATA / "passages.index"))
+    joblib.dump(model, DATA / "encoder.joblib")
+    (DATA / "docs.json").write_text(json.dumps(docs))
+    with graph_driver() as driver:
+        driver.execute_query("""UNWIND $edges AS e MERGE (s:Phase2Supplier {id:e.s})
+        SET s.name=e.name MERGE (b:Phase2Supplier {id:e.backup})
+        MERGE (m:Phase2Maker {name:e.maker}) MERGE (s)-[:SOURCES_FROM]-&gt;(m)
+        MERGE (b)-[:BACKUP_FOR]-&gt;(s)""", edges=edges)
+    print(f"{len(IDS)} suppliers, {len(receipts)} receipts, {index.ntotal} vectors, 12 manufacturers, 48 relationships")</pre></details></article>
+<article id="dense"><h2>4. Find complaints by meaning with FAISS</h2><p>Delivery dates reveal delays. To investigate damage, the buyer needs the words the receiving team actually wrote.</p><section><h3>What is semantic retrieval?</h3><p>Retrieval means finding existing material relevant to a question. An embedding represents meaning as a list of numbers. FAISS indexes these lists so we can look up nearby vectors. Metadata records facts such as who a passage belongs to.</p><p>A search for broken parts can retrieve a complaint about cracked seals even when the words differ. The original complaint text lets the buyer check the match.</p></section><p><b>Goal &amp; mental rehearsal.</b> You remember “damaged goods”; the complaint only mentions cracked seals. How would you find it?</p><h3>Learn</h3><p>This is your familiar starting point. An embedding is a vector representing a passage. Embed the question with the same model, then use FAISS to find nearby passage vectors. Keep the passage text, supplier ID and complaint ID alongside the index.</p><pre>Question: damaged goods
+C-017: “The seals on lot AX-17 cracked during unloading.”</pre><p><b>Build.</b> Start with one short complaint per passage. Search within the selected supplier’s eligible passages and map each vector result back to its complaint ID. Test a paraphrase and inspect the returned text.</p><h3>Visual dry run</h3><p class="flow">Question → embedding → nearest passages → complaint IDs</p><h3>Decide</h3><p>Restrict the candidate records to Cedar. A highly similar Birch passage is evidence about Birch.</p><h3>Notes to take</h3><p>Preserve text and supplier metadata alongside the vector index.</p><h3>Assess</h3><details open=""><summary>Birch has a nearly identical complaint. Can it support Cedar’s verdict?</summary><p>No. Semantic similarity measures relevance to the wording. Supplier metadata establishes whose evidence it is.</p></details><label class="correction">My correction or recall note <textarea data-note="dense" rows="2"></textarea></label><details><summary>Read the submission implementation in engines.py</summary><pre>def semantic(sid, question):
+    docs = json.loads((DATA / "docs.json").read_text())
+    ids = [i for i,d in enumerate(docs) if d["supplier"] == sid]
+    if not ids:
+        raise ValueError("no passages")
+    index = faiss.read_index(str(DATA / "passages.index"))
+    encoder = joblib.load(DATA / "encoder.joblib")
+    vector = encoder.transform([question]).astype("float32")
+    dense = [int(i) for i in index.search(vector, index.ntotal)[1][0] if i in ids]
+    lexical = BM25Okapi([tokens(d["text"]) for d in docs]).get_scores(tokens(question))
+    ranks = sorted(ids, key=lambda i: lexical[i], reverse=True)
+    scores = {i: 1/(61+dense.index(i)) for i in ids}
+    for rank,i in enumerate(ranks):
+        if lexical[i] &gt; 0:
+            scores[i] += 1/(61+rank)
+    # Always include the inspection record even when a user searches for paperwork.
+    best = sorted(ids, key=scores.get, reverse=True)[:2]
+    if ids[0] not in best:
+        best.append(ids[0])
+    return "[FAISS/BM25] " + " | ".join(docs[i]["id"]+" "+docs[i]["text"] for i in best)</pre></details></article>
+<article id="hybrid"><h2>5. Combine BM25 and dense search</h2><p>Meaning-based search gives us candidate complaints. Sometimes the buyer also knows the precise lot number.</p><section><h3>What is hybrid retrieval?</h3><p>Hybrid retrieval combines two ways of finding text. BM25 uses matching search terms and their distinctiveness. Dense retrieval compares embedding vectors. A ranking is the order in which a search returns its matches.</p><p>A rare part number can be a strong keyword clue. A description such as damaged in transit can be a stronger clue about meaning. Each method can put a different complaint first.</p></section><p><b>Goal &amp; mental rehearsal.</b> What if the buyer remembers the exact lot number but describes the defect differently?</p><h3>Learn</h3><p>BM25 ranks passages using matching terms, how rare they are and passage length. It can help with precise identifiers such as AX-17. Check how your tokenizer handles hyphens. Dense search helps with paraphrases. Run both on the same eligible complaints.</p><p><b>Reciprocal rank fusion (RRF)</b> combines positions in the two result lists. For each appearance, add 1 / (k + rank), with ranks starting at 1. A missing result contributes zero.</p><pre>C-017: BM25 rank 1, dense rank 3
+k = 60
+score = 1/61 + 1/63 ≈ 0.03227</pre><p><b>Build.</b> Merge by complaint ID, sort by fused score and keep the top passages. Compare the rankings for “AX-17” and “parts damaged in transit”.</p><h3>Visual dry run</h3><p class="flow">AX-17 → keyword ranking; damaged goods → semantic ranking; both → fused ranking</p><h3>Decide</h3><p>Inspect each ranking separately. If tokenization loses the lot code, diagnose that before tuning fusion.</p><h3>Notes to take</h3><p>Fuse by complaint ID so a passage found twice gets one combined score.</p><h3>Assess</h3><details open=""><summary>Why combine ranks?</summary><p>BM25 scores and vector similarity scores use different scales. Ranks give you a common quantity to combine.</p></details><label class="correction">My correction or recall note <textarea data-note="hybrid" rows="2"></textarea></label></article>
+<article id="textsql"><h2>6. Turn a question into a SQL query</h2><p>We have a verified SQL calculation. Now consider a buyer who asks for the same metric in ordinary language.</p><section><h3>What is text-to-SQL?</h3><p>Text-to-SQL converts a question written in everyday language into a database query. The schema tells the translator which tables and columns exist. The intended metric tells it what to count or calculate.</p><p>How many shipments arrived late asks for a count. How late was shipment D-003 asks for a duration. Both use the same dates but require different calculations.</p></section><p><b>Goal &amp; mental rehearsal.</b> The buyer asks how many deliveries were late. Which records belong in the denominator of a late rate?</p><h3>Learn</h3><p>Text-to-SQL maps a natural-language question to a database query. First make the intended query work by hand. “How many Cedar deliveries arrived late?” maps to the late-delivery calculation in lesson 2.</p><pre>Question → identify metric: late deliveries
+         → resolve Cedar: SUP-001
+         → select approved SQL calculation
+         → bind supplier_id → execute → label the result</pre><p><b>Build.</b> Start with a parameterized query using <code>WHERE supplier_id = ?</code>. That establishes a known answer for testing. To demonstrate generated SQL, give the model the schema and question, constrain execution to read-only queries on the project database, and compare the returned result with your known answer.</p><h3>Visual dry run</h3><p class="flow">Question → metric and entity → query → verified result</p><h3>Decide</h3><p>Compare a generated query against a hand-calculated fixture containing early, on-time and late deliveries.</p><h3>Notes to take</h3><p>A query can execute successfully and still answer the wrong business question.</p><h3>Assess</h3><details open=""><summary>What mistake would count a delivery arriving exactly on time?</summary><p>Using received_date &gt;= promised_date. Late means strictly greater than.</p></details><label class="correction">My correction or recall note <textarea data-note="textsql" rows="2"></textarea></label><details><summary>Read the submission implementation in receipt_query.py</summary><pre>class ReceiptQuery(dspy.Signature):
+    """Output one SQLite SELECT using only selected_receipts(receipt,days_late,units,defects).
+    Use days_late &gt; 0 for a late delivery. Use no markdown."""
+    question: str = dspy.InputField()
+    sql: str = dspy.OutputField()
+
+def answer(supplier, question):
+    with dspy.context(lm=lm("teacher")):
+        query = dspy.Predict(ReceiptQuery)(question=question).sql.strip()
+    db = sqlite3.connect((DATA/"risk.db").resolve().as_uri()+"?mode=ro", uri=True)
+    try:
+        db.execute("CREATE TEMP TABLE selected_receipts AS SELECT receipt,days_late,units,defects FROM receipts WHERE supplier=?", (supplier,))
+        db.execute("PRAGMA query_only=ON")
+        def allow(action, table, column, schema, source):
+            permitted = (action == sqlite3.SQLITE_SELECT or
+                         action == sqlite3.SQLITE_READ and table == "selected_receipts" or
+                         action == sqlite3.SQLITE_FUNCTION and column in
+                         {"sum","count","avg","min","max","round","total"})
+            return sqlite3.SQLITE_OK if permitted else sqlite3.SQLITE_DENY
+        db.set_authorizer(allow)
+        budget = iter(range(1000))
+        db.set_progress_handler(lambda: next(budget,None) is None, 100)
+        cursor = db.execute(query)
+        return query, [dict(zip([c[0] for c in cursor.description], row)) for row in cursor.fetchmany(50)]
+    finally:
+        db.close()</pre></details></article>
+<article id="graph"><h2>7. Trace a shared dependency with Neo4j</h2><section><h3>Can you change the outcome with just a relationship?</h3><p>Open Compare suppliers. Choose Rowan and Yew. Both have one late shipment out of eight, a closed inspection and zero defective pieces. Imagine moving Rowan’s backup to another manufacturer. Which risk would disappear?</p><details><summary>Check your prediction</summary><p>Rowan and its backup both use Works-6. One late delivery combined with that shared source triggers review. Yew has a distinct backup source, so one delay alone stays below the review threshold. The evaluation holds the receipt and complaint contexts fixed while swapping the graph to test this rule.</p></details></section><p>A complaint identifies the damaged batch. The next question is whether moving the order to the backup supplier helps.</p><section><h3>What is a graph database?</h3><p>A graph stores entities as nodes and connections as relationships. A relationship can have a type and direction. A graph query follows these connections to answer a question. Neo4j is a graph database and Cypher is its query language.</p><p>Birch backs up Cedar is directional. Following that connection from Cedar to its backup means reading the relationship in reverse.</p></section><p><b>Goal &amp; mental rehearsal.</b> Imagine moving an order to Birch. Does that necessarily give the buyer an independent source of seals?</p><h3>Learn</h3><p>A node represents an entity. An edge represents a typed relationship. Picture Birch acting as Cedar’s backup. If both source seals from Vale, switching suppliers might still leave the buyer dependent on Vale.</p><pre>MATCH (c:Supplier {supplier_id: $supplier_id})
+      &lt;-[:BACKUP_FOR]-(b:Supplier)
+MATCH (c)-[:SOURCES_FROM]-&gt;(m:Manufacturer)
+      &lt;-[:SOURCES_FROM]-(b)
+RETURN b.name AS backup, m.name AS shared_manufacturer</pre><p><b>Build.</b> Insert the three nodes and their relationships, then run the query with SUP-001. Expected for this example: Birch Parts and Vale Seals. Providing the retrieved relationship as evidence to the model is the graph retrieval part of GraphRAG.</p><h3>Visual dry run</h3><p class="flow">Cedar → Vale Seals ← Birch; Birch → backs up Cedar</p><h3>Decide</h3><p>Trace the same manufacturer node from both suppliers. Two distinct manufacturer paths alone would not establish shared exposure.</p><h3>Notes to take</h3><p>A graph path explains a relationship. A defect allegation needs separate evidence.</p><h3>Assess</h3><details open=""><summary>Does the shared manufacturer prove Vale caused the defect?</summary><p>No. The path establishes shared exposure. Finding the cause requires additional evidence.</p></details><label class="correction">My correction or recall note <textarea data-note="graph" rows="2"></textarea></label><details><summary>Read the submission implementation in engines.py</summary><pre>def graph(sid):
+    with graph_driver() as driver:
+        rows, _, _ = driver.execute_query("""MATCH (s:Phase2Supplier {id:$sid})&lt;-[:BACKUP_FOR]-(b)
+        MATCH (s)-[:SOURCES_FROM]-&gt;(m), (b)-[:SOURCES_FROM]-&gt;(bm)
+        RETURN b.name AS backup, m.name AS primary, bm.name AS secondary""", sid=sid)
+    if not rows:
+        raise ValueError("no supplier path")
+    r = rows[0]
+    exposure = "SHARED" if r["primary"] == r["secondary"] else "DISTINCT"
+    return f"[Graph] {exposure}. Primary uses {r['primary']}; backup {r['backup']} uses {r['secondary']}."</pre></details></article>
+<article id="parallel"><h2>8. Retrieve all three sources in parallel</h2><p>Each source now has its own lookup design. The buyer expects a single selection to retrieve all three.</p><section><h3>What is concurrent retrieval?</h3><p>Independent lookups can overlap in time. A worker handles a lookup while other workers handle theirs. A future is a handle through which the caller collects a result or a failure.</p><p>If independent lookups spend 1, 2 and 3 seconds waiting, sequential execution takes about 6 seconds. With enough workers and little overhead, overlapping them can bring the wait close to 3 seconds.</p></section><p><b>Goal &amp; mental rehearsal.</b> If the graph lookup stops responding, what should the buyer still see?</p><h3>Learn</h3><p>SQL, complaint search and graph lookup can begin as soon as you know the supplier ID. Each returns its own labeled evidence. Submit all three jobs before waiting for their results.</p><pre>from concurrent.futures import ThreadPoolExecutor
+
+# engines maps each source name to its query function.
+with ThreadPoolExecutor(max_workers=3) as pool:
+    jobs = {name: pool.submit(query, supplier_id)
+            for name, query in engines.items()}
+    contexts = {}
+    for name, job in jobs.items():
+        try:
+            contexts[name] = job.result()
+        except Exception:
+            contexts[name] = f"[{name}] unavailable"</pre><p><b>Build.</b> Give each store appropriate connection timeouts. Stop Neo4j during a test. Keep SQL and complaint results visible and label the graph unavailable. Compare elapsed time with sequential retrieval.</p><h3>Visual dry run</h3><p class="flow">One supplier → three concurrent calls → three labeled outcomes</p><h3>Decide</h3><p>Distinguish an unavailable source from a successful empty lookup. Check that each worker opens its own database connection when required.</p><h3>Notes to take</h3><p>Parallel retrieval reduces waiting when independent work overlaps. Time it to verify.</p><h3>Assess</h3><details open=""><summary>Why distinguish “graph unavailable” from “no shared manufacturer found”?</summary><p>The first means the lookup failed. Only a successful lookup can report that no matching path was found in the stored data.</p></details><label class="correction">My correction or recall note <textarea data-note="parallel" rows="2"></textarea></label><details><summary>Read the submission implementation in engines.py</summary><pre>def retrieve(sid, question="cracked damaged seals lot inspection"):
+    def timed(fn, args):
+        start = time.perf_counter()
+        try:
+            result = fn(*args)
+        except Exception as exc:
+            result = f"[{fn.__name__}] unavailable ({type(exc).__name__})"
+        return result, round(time.perf_counter()-start, 3)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = [pool.submit(timed, fn, args) for fn,args in
+                [(sql,(sid,)), (semantic,(sid,question)), (graph,(sid,))]]
+        return [job.result() for job in jobs]</pre></details></article>
+<article id="synthesis"><h2>9. Specify the DSPy verdict</h2><p>The evidence is on screen. The buyer still needs one explainable recommendation.</p><section><h3>What is synthesis in DSPy?</h3><p>Synthesis means forming one answer from several pieces of evidence. DSPy is a framework for building language-model programs. Its signature names the inputs and expected outputs. Its module uses a model to produce those outputs.</p><p>A late shipment is evidence. FLAG is a decision. A rationale explains why the evidence warrants that decision. Keep all three identifiable.</p></section><p><b>Goal &amp; mental rehearsal.</b> Picture the buyer clicking FLAG. What evidence should be visible beside that word?</p><h3>Learn</h3><p>A DSPy signature describes the inputs and outputs of a model task. A module uses that signature to produce a prediction. Give the module three labeled contexts and ask for a decision, supporting evidence and an uncertainty.</p><pre>Inputs   SQL context · complaint context · graph context
+Outputs  decision · evidence IDs · rationale · uncertainty
+
+Example  FLAG | D-003, C-017 | Review the late delivery
+         and reported cracked seals. Cause is unknown.</pre><p><b>Build.</b> Define the fields on a DSPy Signature, wrap it in ChainOfThought and run one baseline prediction. Record its actual output. Preserve the source labels and include missing-source information in the inputs.</p><h3>Visual dry run</h3><p class="flow">Three labeled contexts → DSPy signature → decision and citations</p><h3>Decide</h3><p>Require specific record IDs and a short rationale. Inspect whether each ID actually supports the statement it accompanies.</p><h3>Notes to take</h3><p>The signature describes the answer format. The module produces a prediction.</p><h3>Assess</h3><details open=""><summary>What makes FLAG actionable?</summary><p>Give the buyer something specific to review, such as the reported damage to lot AX-17, and cite the complaint that supports it.</p></details><label class="correction">My correction or recall note <textarea data-note="synthesis" rows="2"></textarea></label><details><summary>Read the submission implementation in synthesis.py</summary><pre>class Review(dspy.Signature):
+    """Review supplier evidence. If any review triggers are listed, decide FLAG.
+    If triggers are empty, decide APPROVE. Cite only the inspection ID ending in -C1.
+    Explain the actual risk or clearance in plain language using the supplied facts."""
+    evidence: str = dspy.InputField()
+    citation: str = dspy.OutputField(desc="Copy the exact inspection ID ending in -C1")
+    rationale: str = dspy.OutputField(desc="Summarize the review triggers. When clear, say the inspection is closed and risk is within policy.")
+    decision: str = dspy.OutputField(desc="FLAG for any active trigger, APPROVE when clear")
+
+def program():
+    return dspy.Predict(Review)</pre></details></article>
+<article id="judge"><h2>10. Judge, optimize and test</h2><p>The module can produce an answer. We need to check whether its decisions and citations improve on examples it has never seen.</p><section><h3>What is optimization?</h3><p>An optimizer tries to improve a program against a scoring rule called a metric. A baseline is the result before optimization. A held-out example is reserved to test whether the resulting program works on unfamiliar cases.</p><p>A rule can give zero credit to a verdict that cites an unknown complaint. Testing the rule on a deliberately bad answer checks the judge before you use it to guide learning.</p></section><p><b>Goal &amp; mental rehearsal.</b> A polished answer cites C-999, which you never supplied. Should the optimizer treat it as a good example?</p><h3>Learn</h3><p>A judge metric scores a candidate answer. Begin with explicit rules: decision must be APPROVE or FLAG, the rationale must be present and cited evidence IDs must exist in the supplied context. Give the judge a deliberately fabricated citation and verify it fails.</p><p><b>Compile.</b> Turn training cases into DSPy Examples. Configure a teacher and a student model. BootstrapFewShot uses the metric to select successful examples for the student program. Save its compiled state and load it for dashboard predictions.</p><pre>Training suppliers → teacher examples → judge → compiled student
+Held-out suppliers → baseline and compiled answers → compare</pre><p><b>Measure.</b> Run both versions on the same held-out suppliers. Report how many answers pass the rules and inspect whether their evidence supports the verdict. A structurally valid answer can still make a poor recommendation.</p><h3>Visual dry run</h3><p class="flow">Training evidence → teacher demonstrations → metric → compiled student</p><h3>Decide</h3><p>Reject the invented citation. Keep suppliers used for final evaluation out of the optimizer’s examples.</p><h3>Notes to take</h3><p>Report actual pass counts and failed examples alongside a saved compiled state.</p><h3>Assess</h3><details open=""><summary>Why reserve suppliers before compiling?</summary><p>Otherwise the compiler might see the same entity you later use to claim the system generalizes.</p></details><label class="correction">My correction or recall note <textarea data-note="judge" rows="2"></textarea></label><details><summary>Read the submission implementation in synthesis.py</summary><pre>def judge(example, prediction, trace=None):
+    return (prediction.decision == example.decision and
+            prediction.citation in example.evidence.split() and
+            prediction.citation == example.sid+"-C1" and
+            bool(prediction.rationale.strip()))
+
+def model_input(sid, contexts):
+    triggers = findings(sid, contexts)
+    status = "ACTIVE: " + " ".join(triggers) if triggers else "CLEAR: No active review triggers."
+    return "\n".join(contexts) + "\nReview triggers: " + status
+
+def main():
+    dspy.configure(lm=lm("student"))
+    train = []
+    for sid, label in zip(IDS[:8], EXPECTED[:8]):
+        contexts = [value for value, _ in retrieve(sid)]
+        if any("unavailable" in v for v in contexts):
+            raise RuntimeError(contexts)
+        reasons = findings(sid, contexts)
+        train.append(dspy.Example(sid=sid, evidence=model_input(sid,contexts),
+                     decision=label, citation=sid+"-C1",
+                     rationale=" ".join(reasons) or "Inspection closed and delivery risk below threshold.").with_inputs("evidence"))
+    train = [train[i] for i in (0,1,2,5,3,4,6,7)]
+    assert not judge(train[0], dspy.Prediction(decision="FLAG", citation="invented", rationale="check"))
+    compiled = dspy.BootstrapFewShot(metric=judge, teacher_settings={"lm":lm("teacher")},
+                    max_bootstrapped_demos=4, max_labeled_demos=4).compile(program(),trainset=train)
+    if not any(d.get("augmented") for d in compiled.demos):
+        raise RuntimeError("No teacher examples passed the judge")
+    compiled.save(str(DATA/"compiled.json"))</pre></details></article>
+<article id="finish"><h2>11. Assemble and demonstrate the dashboard</h2><section><h3>When a model contradicts the records</h3><p>Select Spruce (SUP-015). Its records show a defective unit. Predict the result if the model recommends approval.</p><details><summary>Trace the decision</summary><p>In the recorded evaluation the model proposed APPROVE. The policy flagged the defective unit. The model can make the wrong decision even when it cites the correct inspection. Compare the raw prediction with the final decision.</p></details><p>Open <a href="data/evaluation.json">the case report</a>. Twelve cases guided development. Four additional suppliers tested the final design. The program passed 13 of 16 structured checks and the displayed decision matched the policy in all 16 examples. The checks cannot certify every sentence of a rationale.</p></section><p>The final task is to show a reviewer the same experience as the buyer, starting from a fresh setup.</p><section><h3>What is an end-to-end test?</h3><p>An end-to-end test exercises the system through the same entry point a user uses. It follows an input through storage, retrieval and synthesis to the visible result. A reproducible setup lets someone else repeat that test.</p><p>Selecting Cedar should yield Cedar delivery rows, Cedar complaints, relevant connections and a verdict tied to that evidence. Checking only whether the webpage opens would miss a supplier mix-up.</p></section><p><b>Goal &amp; mental rehearsal.</b> A reviewer opens your project on another machine. What should they be able to verify in five minutes after setup?</p><h3>Learn</h3><p>When a buyer selects Cedar, resolve its ID, retrieve three contexts concurrently, and call the compiled module once. Show the SQL figures, original complaint passages and graph paths side by side, with the verdict and citations below.</p><p><b>Final walkthrough.</b> Pick a held-out supplier. Trace one verdict back to its evidence. Disable Neo4j and repeat. Show the rejected judge example, saved compiled state and baseline comparison. Document data generation, model configuration, database setup and launch commands. Test the README from a fresh environment before submitting the repository link.</p><h3>Visual dry run</h3><p class="flow">Select supplier → inspect sources → trace verdict → simulate one outage</p><h3>Decide</h3><p>Show one normal case and one degraded case. Put setup requirements and evidence for both in the repository.</p><h3>Notes to take</h3><p>A reviewer should be able to reproduce a verdict and inspect its sources.</p><h3>Assess</h3><details open=""><summary>Interview rehearsal — what does each store contribute?</summary><p>SQL measures delivery history. Hybrid search finds what people reported. Neo4j reveals connected suppliers and manufacturers. The dashboard lets the reviewer inspect how those sources support a decision.</p></details><label class="correction">My correction or recall note <textarea data-note="finish" rows="2"></textarea></label><details><summary>Read the submission implementation in app.py</summary><pre>"""Run with streamlit run app.py from the project directory."""
+import sqlite3
+from html import escape
+
+import dspy
+import pandas as pd
+import streamlit as st
+
+from engines import IDS, NAMES, DATA, retrieve
+from review_policy import review_proposal, findings
+from synthesis import lm, program, model_input
+
+st.set_page_config(page_title="Supplier review", layout="wide")
+st.markdown("""
+&lt;style&gt;
+.stApp {background:#f5f7fa;color:#142f42}
+.block-container {max-width:1280px;padding-top:3.3rem}
+h1,h2,h3 {letter-spacing:-.035em;color:#123347}
+[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stMetric"] {
+ background:white;border:1px solid #dce5ea;border-radius:14px;padding:16px}
+[data-testid="stMetricValue"]{font-weight:650;color:#115c62}
+.banner{border-radius:14px;padding:18px 24px;margin:8px 0 14px;line-height:1.65}
+.flag{background:#fff1da;color:#803b09;border-left:5px solid #d98120}
+.clear{background:#dcf4ec;color:#07584a;border-left:5px solid #168975}
+.kicker{font-size:12px;letter-spacing:.15em;font-weight:700;color:#14716d}
+&lt;/style&gt;""", unsafe_allow_html=True)
+
+
+def label(sid):
+    return f"{NAMES[IDS.index(sid)]} · {sid}"
+
+
+def receipts(sid):
+    with sqlite3.connect((DATA/"risk.db").as_uri()+"?mode=ro", uri=True) as db:
+        return pd.read_sql_query("SELECT * FROM receipts WHERE supplier=? ORDER BY due", db, params=(sid,))
+
+
+def evidence_for(sid, search):
+    results = retrieve(sid, search)
+    return [value for value, _ in results], [elapsed for _, elapsed in results]
+
+
+def show_evidence(contexts, timings):
+    for column, heading, value, elapsed in zip(st.columns(3), ["Delivery records", "Inspection &amp; contracts", "Backup network"], contexts, timings):
+        with column.container(border=True):
+            st.markdown(f"**{heading}**")
+            st.write(value)
+            st.caption(f"{elapsed:.3f} s")
+
+
+def stats(frame):
+    return [len(frame), int((frame.days_late &gt; 0).sum()),
+            100*(frame.days_late == 0).mean(), 100*frame.defects.sum()/frame.units.sum()]
+
+
+st.markdown('&lt;div class="kicker"&gt;PROCUREMENT / SUPPLIER RISK&lt;/div&gt;', unsafe_allow_html=True)
+st.title("Supplier review")
+st.caption("24 synthetic suppliers · Weekly receipts through 5 December 2026")
+left, right = st.columns([2,3])
+sid = left.selectbox("Supplier", IDS, format_func=label)
+query = right.text_input("Search reports and contracts", "cracked damaged seals lot inspection")
+if not (DATA/"risk.db").exists():
+    st.info("Delivery records unavailable. Run python engines.py to generate the project data.")
+overview, compare, questions = st.tabs(["Risk review", "Compare suppliers", "Ask about deliveries"])
+with overview:
+    if st.session_state.get("selection") != (sid,query):
+        st.session_state.selection = (sid,query)
+        st.session_state.pop("proposal", None)
+        st.session_state.current = evidence_for(sid,query)
+    if st.button("Run AI review", type="primary"):
+        st.session_state.current = evidence_for(sid,query)
+        st.session_state.pop("proposal", None)
+        try:
+            module = program()
+            module.load(str(DATA/"compiled.json"))
+            with st.spinner("Checking the three sources…"), dspy.context(lm=lm("student")):
+                st.session_state.proposal = module(evidence=model_input(sid, st.session_state.current[0]))
+        except Exception as exc:
+            st.warning(f"Model unavailable ({type(exc).__name__}). Evidence and policy checks are shown below.")
+    contexts, times = st.session_state.current
+    proposal = st.session_state.get("proposal")
+    reasons = findings(sid, contexts)
+    title = "Review needed" if reasons else "No policy triggers"
+    if proposal:
+        outcome = review_proposal(sid, contexts, proposal)
+        title, reasons = outcome.decision, outcome.reasons
+    theme = "flag" if reasons or title == "FLAG" else "clear"
+    explanation = " ".join(reasons) or (proposal.rationale if proposal else "Run the AI review to request a recommendation.")
+    st.markdown(f'&lt;div class="banner {theme}"&gt;&lt;b&gt;{escape(title)} · {label(sid)}&lt;/b&gt;&lt;br&gt;{escape(explanation)}&lt;/div&gt;',unsafe_allow_html=True)
+    if proposal:
+        with st.expander("Original DSPy recommendation",expanded=True):
+            st.write(proposal.decision, proposal.rationale, proposal.citation)
+    try:
+        frame = receipts(sid)
+        if not frame.empty:
+            total, late, on_time, defective = stats(frame)
+            for col, name, value in zip(st.columns(4), ["Shipments", "Late deliveries", "On time", "Defective units"],
+                                         [total, late, f"{on_time:.1f}%", f"{defective:.2f}%"]):
+                col.metric(name,value)
+    except (sqlite3.Error, pd.errors.DatabaseError):
+        frame = pd.DataFrame()
+    st.subheader("Evidence by source")
+    show_evidence(contexts, times)
+    if not frame.empty:
+        st.subheader("Delivery history")
+        st.bar_chart(frame, x="due", y="days_late", color="#167b79",height=180,
+                     x_label="Promised date", y_label="Days late")
+        with st.expander("Inspect receipt rows"):
+            st.dataframe(frame,hide_index=True)
+with compare:
+    other = st.selectbox("Compare with", [key for key in IDS if key != sid],format_func=label)
+    try:
+        tables = [receipts(key) for key in (sid,other)]
+        if any(table.empty for table in tables):
+            raise ValueError("Missing receipts")
+        comparison = pd.DataFrame([stats(table) for table in tables],index=[label(sid),label(other)],
+                                  columns=["Shipments","Late","On time (%)","Defects (%)"])
+        st.dataframe(comparison.style.format({"On time (%)":"{:.1f}", "Defects (%)":"{:.2f}"}))
+        st.bar_chart(comparison[["On time (%)"]],horizontal=True,color="#167b79",height=180)
+    except (sqlite3.Error, pd.errors.DatabaseError, ValueError):
+        st.info("Receipt comparison is unavailable.")
+    if st.session_state.get("peer_key") != (other,query):
+        st.session_state.peer = evidence_for(other,query)[0]
+        st.session_state.peer_key = (other,query)
+    for col,key,values in zip(st.columns(2),[sid,other],[contexts,st.session_state.peer]):
+        with col.container(border=True):
+            st.subheader(label(key))
+            st.write(values[2])
+            st.write(values[1])
+            triggers = findings(key,values)
+            if triggers:
+                st.warning(" ".join(triggers))
+            else:
+                st.success("No policy triggers")
+with questions:
+    question = st.text_input("Delivery question", "How many deliveries were late?")
+    if st.button("Query receipts"):
+        from receipt_query import answer
+        try:
+            statement, records = answer(sid, question)
+            st.code(statement, language="sql")
+            st.dataframe(records)
+        except Exception as exc:
+            st.error(f"Could not answer this delivery question ({type(exc).__name__}).")
+</pre></details></article>
+<p><b>Resources.</b> The lesson sequence adapts the Learn, Visual, Code Lab, Decide, Notes to Take and Assess approach in your CodeKerdos handbook. Supplier cases and practice questions were written for this project.</p><footer><a href="SCHEMA.md">Project schema</a> · <a href="https://drive.google.com/file/d/1HKtcbyV-GVbg2F9eci_RpYE_NnAlqJog/view">Assignment brief</a> · <a href="#map">Back to lessons</a></footer></main>
+<script>const map=document.querySelector('#map');for(const lesson of document.querySelectorAll('article')){const item=document.createElement('li');const link=document.createElement('a');link.href='#'+lesson.id;link.textContent=lesson.querySelector('h2').textContent.replace(/^\d+\. /,'');item.append(link);map.append(item)}document.querySelector('#arrival').addEventListener('change',event=>{const late=1+Number(event.target.value);document.querySelector('#rate').textContent=late+' of 3 late · '+(late/3*100).toFixed(1)+'%'})
+document.querySelector('#read').onclick=()=>document.querySelectorAll('article details').forEach(d=>d.open=true);
+document.querySelector('#recall').onclick=()=>document.querySelectorAll('article details').forEach(d=>d.open=false);
+for(const field of document.querySelectorAll('[data-note]')){
+ const key='supplier-handbook:'+field.dataset.note;
+ try{field.value=localStorage.getItem(key)||''}catch{}
+ field.oninput=()=>{try{localStorage.setItem(key,field.value)}catch{}};
+}</script></html>
