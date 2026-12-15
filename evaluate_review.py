@@ -25,7 +25,7 @@ def main():
                 pred = dspy.Prediction(decision="ERROR", citation="", rationale=type(exc).__name__)
             record[version] = dict(**pred.toDict(), passed=judge(case, pred))
         outcome = review_proposal(sid, contexts, pred)
-        record.update(final=outcome.decision, reasons=outcome.reasons)
+        record.update(final=outcome.decision, reasons=outcome.reasons, warning=outcome.warning)
         results.append(record)
         print(sid, expected, record["baseline"]["decision"], pred.decision, outcome.decision, flush=True)
     for i in range(3):

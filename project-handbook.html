@@ -102,18 +102,31 @@ C-017: “The seals on lot AX-17 cracked during unloading.”</pre><p><b>Build.<
     index = faiss.read_index(str(DATA / "passages.index"))
     encoder = joblib.load(DATA / "encoder.joblib")
     vector = encoder.transform([question]).astype("float32")
-    dense = [int(i) for i in index.search(vector, index.ntotal)[1][0] if i in ids]
-    lexical = BM25Okapi([tokens(d["text"]) for d in docs]).get_scores(tokens(question))
-    ranks = sorted(ids, key=lambda i: lexical[i], reverse=True)
-    scores = {i: 1/(61+dense.index(i)) for i in ids}
-    for rank,i in enumerate(ranks):
-        if lexical[i] &gt; 0:
-            scores[i] += 1/(61+rank)
-    # Always include the inspection record even when a user searches for paperwork.
-    best = sorted(ids, key=scores.get, reverse=True)[:2]
-    if ids[0] not in best:
-        best.append(ids[0])
-    return "[FAISS/BM25] " + " | ".join(docs[i]["id"]+" "+docs[i]["text"] for i in best)</pre></details></article>
+    terms = tokens(question)
+    lots = {term for term in terms if re.fullmatch(r"ax-\d+", term)}
+    candidates = ids
+    if lots:
+        candidates = [i for i in ids if lots.intersection(tokens(docs[i]["text"]))]
+
+    distances, neighbors = index.search(vector, index.ntotal)
+    dense = [int(i) for i, score in zip(neighbors[0], distances[0])
+             if i in candidates and score &gt; 0.05]
+    lexical = BM25Okapi([tokens(d["text"]) for d in docs]).get_scores(terms)
+    keywords = sorted((i for i in candidates if lexical[i] &gt; 0),
+                      key=lambda i: lexical[i], reverse=True)
+    scores = {}
+    for ranking in (dense, keywords):
+        for rank, i in enumerate(ranking, start=1):
+            scores[i] = scores.get(i, 0) + 1 / (60 + rank)
+    best = sorted(scores, key=scores.get, reverse=True)[:2]
+    passages = [docs[i]["id"] + " " + docs[i]["text"] for i in best]
+    if not passages:
+        passages.append("No matching report for this supplier.")
+    # The policy needs the inspection even when the buyer searches for freight.
+    inspection = next(docs[i] for i in ids if docs[i]["id"] == sid + "-C1")
+    if inspection["id"] not in [docs[i]["id"] for i in best]:
+        passages.append(f"Required inspection: {inspection['id']} {inspection['text']}")
+    return "[FAISS/BM25] " + " | ".join(passages)</pre></details></article>
 <article id="hybrid"><h2>5. Combine BM25 and dense search</h2><p>Meaning-based search gives us candidate complaints. Sometimes the buyer also knows the precise lot number.</p><section><h3>What is hybrid retrieval?</h3><p>Hybrid retrieval combines two ways of finding text. BM25 uses matching search terms and their distinctiveness. Dense retrieval compares embedding vectors. A ranking is the order in which a search returns its matches.</p><p>A rare part number can be a strong keyword clue. A description such as damaged in transit can be a stronger clue about meaning. Each method can put a different complaint first.</p></section><p><b>Goal &amp; mental rehearsal.</b> What if the buyer remembers the exact lot number but describes the defect differently?</p><h3>Learn</h3><p>BM25 ranks passages using matching terms, how rare they are and passage length. It can help with precise identifiers such as AX-17. Check how your tokenizer handles hyphens. Dense search helps with paraphrases. Run both on the same eligible complaints.</p><p><b>Reciprocal rank fusion (RRF)</b> combines positions in the two result lists. For each appearance, add 1 / (k + rank), with ranks starting at 1. A missing result contributes zero.</p><pre>C-017: BM25 rank 1, dense rank 3
 k = 60
 score = 1/61 + 1/63 ≈ 0.03227</pre><p><b>Build.</b> Merge by complaint ID, sort by fused score and keep the top passages. Compare the rankings for “AX-17” and “parts damaged in transit”.</p><h3>Visual dry run</h3><p class="flow">AX-17 → keyword ranking; damaged goods → semantic ranking; both → fused ranking</p><h3>Decide</h3><p>Inspect each ranking separately. If tokenization loses the lot code, diagnose that before tuning fusion.</p><h3>Notes to take</h3><p>Fuse by complaint ID so a passage found twice gets one combined score.</p><h3>Assess</h3><details open=""><summary>Why combine ranks?</summary><p>BM25 scores and vector similarity scores use different scales. Ranks give you a common quantity to combine.</p></details><label class="correction">My correction or recall note <textarea data-note="hybrid" rows="2"></textarea></label></article>
@@ -274,7 +287,12 @@ def show_evidence(contexts, timings):
     for column, heading, value, elapsed in zip(st.columns(3), ["Delivery records", "Inspection &amp; contracts", "Backup network"], contexts, timings):
         with column.container(border=True):
             st.markdown(f"**{heading}**")
-            st.write(value)
+            if heading == "Inspection &amp; contracts" and value.startswith("[FAISS/BM25] "):
+                for passage in value.removeprefix("[FAISS/BM25] ").split(" | "):
+                    st.write(passage)
+                st.caption("FAISS + BM25")
+            else:
+                st.write(value)
             st.caption(f"{elapsed:.3f} s")
 
 
@@ -288,7 +306,8 @@ st.title("Supplier review")
 st.caption("24 synthetic suppliers · Weekly receipts through 5 December 2026")
 left, right = st.columns([2,3])
 sid = left.selectbox("Supplier", IDS, format_func=label)
-query = right.text_input("Search reports and contracts", "cracked damaged seals lot inspection")
+query = right.text_input("Search reports and contracts", "cracked damaged seals lot inspection",
+                         help="Search within each supplier. The review covers the supplier as a whole and always includes the inspection.")
 if not (DATA/"risk.db").exists():
     st.info("Delivery records unavailable. Run python engines.py to generate the project data.")
 overview, compare, questions = st.tabs(["Risk review", "Compare suppliers", "Ask about deliveries"])
@@ -318,7 +337,9 @@ with overview:
     explanation = " ".join(reasons) or (proposal.rationale if proposal else "Run the AI review to request a recommendation.")
     st.markdown(f'&lt;div class="banner {theme}"&gt;&lt;b&gt;{escape(title)} · {label(sid)}&lt;/b&gt;&lt;br&gt;{escape(explanation)}&lt;/div&gt;',unsafe_allow_html=True)
     if proposal:
-        with st.expander("Original DSPy recommendation",expanded=True):
+        if outcome.warning:
+            st.warning(outcome.warning)
+        with st.expander("Original DSPy recommendation", expanded=bool(outcome.warning)):
             st.write(proposal.decision, proposal.rationale, proposal.citation)
     try:
         frame = receipts(sid)
@@ -356,7 +377,8 @@ with compare:
         with col.container(border=True):
             st.subheader(label(key))
             st.write(values[2])
-            st.write(values[1])
+            for passage in values[1].removeprefix("[FAISS/BM25] ").split(" | "):
+                st.write(passage)
             triggers = findings(key,values)
             if triggers:
                 st.warning(" ".join(triggers))

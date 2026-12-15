@@ -7,6 +7,7 @@ from dataclasses import dataclass
 class Outcome:
     decision: str
     reasons: tuple[str, ...]
+    warning: str = ""
 
 
 def findings(sid, contexts):
@@ -41,4 +42,10 @@ def review_proposal(sid, contexts, proposal):
         reasons.append("The model did not cite this supplier's inspection record.")
     if proposal.decision not in {"APPROVE", "FLAG"} or not (proposal.rationale or "").strip():
         reasons.append("Incomplete model recommendation.")
-    return Outcome("FLAG" if reasons else proposal.decision, tuple(reasons))
+    decision = "FLAG" if reasons else proposal.decision
+    warning = ""
+    if proposal.decision != decision:
+        warning = "The model and the final decision differ. Check the evidence above."
+    elif reasons and "no active review triggers" in (proposal.rationale or "").lower():
+        warning = "The explanation says there are no triggers, but the records require review."
+    return Outcome(decision, tuple(reasons), warning)

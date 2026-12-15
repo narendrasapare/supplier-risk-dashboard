@@ -44,7 +44,12 @@ def show_evidence(contexts, timings):
     for column, heading, value, elapsed in zip(st.columns(3), ["Delivery records", "Inspection & contracts", "Backup network"], contexts, timings):
         with column.container(border=True):
             st.markdown(f"**{heading}**")
-            st.write(value)
+            if heading == "Inspection & contracts" and value.startswith("[FAISS/BM25] "):
+                for passage in value.removeprefix("[FAISS/BM25] ").split(" | "):
+                    st.write(passage)
+                st.caption("FAISS + BM25")
+            else:
+                st.write(value)
             st.caption(f"{elapsed:.3f} s")
 
 
@@ -58,7 +63,8 @@ st.title("Supplier review")
 st.caption("24 synthetic suppliers · Weekly receipts through 5 December 2026")
 left, right = st.columns([2,3])
 sid = left.selectbox("Supplier", IDS, format_func=label)
-query = right.text_input("Search reports and contracts", "cracked damaged seals lot inspection")
+query = right.text_input("Search reports and contracts", "cracked damaged seals lot inspection",
+                         help="Search within each supplier. The review covers the supplier as a whole and always includes the inspection.")
 if not (DATA/"risk.db").exists():
     st.info("Delivery records unavailable. Run python engines.py to generate the project data.")
 overview, compare, questions = st.tabs(["Risk review", "Compare suppliers", "Ask about deliveries"])
@@ -88,7 +94,9 @@ with overview:
     explanation = " ".join(reasons) or (proposal.rationale if proposal else "Run the AI review to request a recommendation.")
     st.markdown(f'<div class="banner {theme}"><b>{escape(title)} · {label(sid)}</b><br>{escape(explanation)}</div>',unsafe_allow_html=True)
     if proposal:
-        with st.expander("Original DSPy recommendation",expanded=True):
+        if outcome.warning:
+            st.warning(outcome.warning)
+        with st.expander("Original DSPy recommendation", expanded=bool(outcome.warning)):
             st.write(proposal.decision, proposal.rationale, proposal.citation)
     try:
         frame = receipts(sid)
@@ -126,7 +134,8 @@ with compare:
         with col.container(border=True):
             st.subheader(label(key))
             st.write(values[2])
-            st.write(values[1])
+            for passage in values[1].removeprefix("[FAISS/BM25] ").split(" | "):
+                st.write(passage)
             triggers = findings(key,values)
             if triggers:
                 st.warning(" ".join(triggers))

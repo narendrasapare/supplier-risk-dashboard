@@ -36,6 +36,7 @@ When the logs show **Started**, run the following commands. If you already creat
 Open the local URL printed by Streamlit. The first run downloads packages and model files. Running `engines.py` again rebuilds the demo receipts table. Connection settings are in [.env.example](.env.example).
 
 - **Risk review** — Select Cedar, search for `AX-17` and click **Run AI review**. Compare the original recommendation with the reasons shown above it.
+- **Check the lot number** — With Cedar selected, try `AX-18`. There is no match. Cedar’s `AX-17` inspection still appears separately because the decision covers the whole supplier.
 - **Ask about deliveries** — Run `ollama pull qwen3:4b-instruct` first. With Cedar selected, ask “How many deliveries were late?” The query should return 3.
 - **Try a graph outage** — Run `docker stop supplier-risk-neo4j` and click **Run AI review** again. The delivery and inspection panels should still work. Run `docker start supplier-risk-neo4j`, wait for startup and repeat the review.
 
@@ -53,7 +54,7 @@ Open the local URL printed by Streamlit. The first run downloads packages and mo
 | Component | Implementation |
 |---|---|
 | Data | 24 suppliers, 303 weekly receipts, 96 passages and 12 manufacturers. Seeded volumes, delays, lot identifiers and inspection outcomes. |
-| Retrieval | SQLite parameter binding, normalized dense latent semantic vectors from TF-IDF and truncated SVD, FAISS inner products, BM25 with hyphenated terms, RRF with k=60. The inspection is always included alongside the top two hits when absent. |
+| Retrieval | SQLite parameter binding, normalized dense latent semantic vectors from TF-IDF and truncated SVD, FAISS inner products, BM25 with hyphenated terms, RRF with k=60. I filter exact AX lot numbers, keep dense scores above 0.05 and positive BM25 scores, then show up to two hits. I include the inspection separately if needed. |
 | Relationships | Cypher follows BACKUP_FOR and SOURCES_FROM paths to compare actual manufacturer nodes. |
 | Execution | ThreadPoolExecutor isolates errors. Per-source timings and an unreachable-graph example are in [retrieval checks](data/retrieval-check.json). |
 | Synthesis | DSPy Predict and BootstrapFewShot using local Ollama models. The student sees all three contexts and the explicit policy findings. |
@@ -67,20 +68,21 @@ My [review rules](review_policy.py) flag any defective units, two or more late d
 
 | Group | Baseline judge passes | Compiled judge passes | Final decisions matching policy |
 |---|---:|---:|---:|
-| 12 development suppliers | 6 | 10 | 12 |
+| 12 development suppliers | 5 | 10 | 12 |
 | 4 additional suppliers reserved for the last run | 2 | 3 | 4 |
-| Total | 8/16 | 13/16 | 16/16 |
+| Total | 7/16 | 13/16 | 16/16 |
 
 I used SUP-001 through SUP-008 for training, SUP-013 through SUP-024 during development and SUP-009 through SUP-012 for the last check. The compiled model incorrectly approved SUP-009, SUP-015 and SUP-019. The rules caught all three.
 
-**What the scores mean.** The judge checks the decision, the inspection ID and whether the explanation contains text. A correct decision can still have a poor explanation. For Rowan and Balsa, the model correctly returned FLAG but said there were no active triggers. Both suppliers had a delay and a shared manufacturer. The 16/16 figure measures agreement with my rules on these examples.
+**What the scores mean.** The judge checks the decision, the inspection ID and whether the explanation contains text. A correct decision can still have a poor explanation. For Rowan, the model returned FLAG but said there were no active triggers. Rowan had a delay and a shared manufacturer. I added a warning for that specific phrase and for decisions that disagree with the final result. Other mistakes in the explanation can still slip through. The 16/16 figure measures agreement with my rules on these examples.
 
 [Individual predictions and evidence](data/evaluation.json) · [Results summary](data/review-evaluation.json) · [Compiled demonstrations](data/compiled.json)
 
 ## Reproduce the results
 
-Run this command after setup to evaluate the included program.
+After setup, run the six search and policy tests first. The second command evaluates the included model program.
 
+    .\.venv\Scripts\python -m unittest -v
     .\.venv\Scripts\python evaluate_review.py
 
 To compile again, run the commands below. This replaces the saved program and evaluation files. I used Qwen3 4B Instruct as the teacher and Qwen2.5 1.5B as the student.

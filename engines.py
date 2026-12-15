@@ -115,18 +115,31 @@ def semantic(sid, question):
     index = faiss.read_index(str(DATA / "passages.index"))
     encoder = joblib.load(DATA / "encoder.joblib")
     vector = encoder.transform([question]).astype("float32")
-    dense = [int(i) for i in index.search(vector, index.ntotal)[1][0] if i in ids]
-    lexical = BM25Okapi([tokens(d["text"]) for d in docs]).get_scores(tokens(question))
-    ranks = sorted(ids, key=lambda i: lexical[i], reverse=True)
-    scores = {i: 1/(61+dense.index(i)) for i in ids}
-    for rank,i in enumerate(ranks):
-        if lexical[i] > 0:
-            scores[i] += 1/(61+rank)
-    # Always include the inspection record even when a user searches for paperwork.
-    best = sorted(ids, key=scores.get, reverse=True)[:2]
-    if ids[0] not in best:
-        best.append(ids[0])
-    return "[FAISS/BM25] " + " | ".join(docs[i]["id"]+" "+docs[i]["text"] for i in best)
+    terms = tokens(question)
+    lots = {term for term in terms if re.fullmatch(r"ax-\d+", term)}
+    candidates = ids
+    if lots:
+        candidates = [i for i in ids if lots.intersection(tokens(docs[i]["text"]))]
+
+    distances, neighbors = index.search(vector, index.ntotal)
+    dense = [int(i) for i, score in zip(neighbors[0], distances[0])
+             if i in candidates and score > 0.05]
+    lexical = BM25Okapi([tokens(d["text"]) for d in docs]).get_scores(terms)
+    keywords = sorted((i for i in candidates if lexical[i] > 0),
+                      key=lambda i: lexical[i], reverse=True)
+    scores = {}
+    for ranking in (dense, keywords):
+        for rank, i in enumerate(ranking, start=1):
+            scores[i] = scores.get(i, 0) + 1 / (60 + rank)
+    best = sorted(scores, key=scores.get, reverse=True)[:2]
+    passages = [docs[i]["id"] + " " + docs[i]["text"] for i in best]
+    if not passages:
+        passages.append("No matching report for this supplier.")
+    # The policy needs the inspection even when the buyer searches for freight.
+    inspection = next(docs[i] for i in ids if docs[i]["id"] == sid + "-C1")
+    if inspection["id"] not in [docs[i]["id"] for i in best]:
+        passages.append(f"Required inspection: {inspection['id']} {inspection['text']}")
+    return "[FAISS/BM25] " + " | ".join(passages)
 
 
 def graph(sid):
